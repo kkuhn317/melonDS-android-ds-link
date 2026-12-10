@@ -64,6 +64,14 @@ add_library(
         ${ANDROID-CPP}/retroachievements/RetroAchievementsManager.cpp
 )
 
+if(DEFINED MELONDS_DS_RADIO_HOST AND NOT MELONDS_DS_RADIO_HOST STREQUAL "")
+    if(NOT MELONDS_DS_RADIO_HOST MATCHES "^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$")
+        message(FATAL_ERROR "MELONDS_DS_RADIO_HOST must be an IPv4 address")
+    endif()
+    target_compile_definitions(core PRIVATE MELONDS_DS_RADIO_TIMED_ACK)
+    target_compile_definitions(melonDS-android-frontend PRIVATE MELONDS_DS_RADIO_HOST="${MELONDS_DS_RADIO_HOST}")
+endif()
+
 target_include_directories(melonDS-android-frontend PUBLIC
         ${ANDROID-CPP}/
         ${CORE-LIB}/src/frontend

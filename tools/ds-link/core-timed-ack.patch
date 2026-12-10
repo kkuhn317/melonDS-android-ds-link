@@ -1,0 +1,26 @@
+--- a/src/Wifi.cpp
++++ b/src/Wifi.cpp
+@@ -656,6 +656,23 @@
+ 
+     case 1:
+         *(u16*)&TXBuffer[12 + 24+2] = MPClientMask;
++#ifdef MELONDS_DS_RADIO_TIMED_ACK
++        {
++            // Pass the counter and sequence expected at the end of the reply phase.
++            const u32 frameUS = len * (slot->Rate == 2 ? 4 : 8);
++            const u32 replyUS = 112 + (10 + IOPORT(W_CmdReplyTime)) * NumClients(MPClientMask);
++            const auto roundToTick = [](u32 us) { return ((us + kTimerInterval - 1) / kTimerInterval) * kTimerInterval; };
++            const u32 elapsed = roundToTick(frameUS) + roundToTick(replyUS);
++            const u32 ackCounter = !(IOPORT(W_CmdCountCnt) & 1) ? CmdCounter :
++                                   (CmdCounter > elapsed ? CmdCounter - elapsed : 0);
++            const u16 count = (ackCounter + 9) / 10;
++            const u16 sequence = IOPORT(W_TXSeqNo) << 4;
++            TXBuffer[0] = count & 0xff;
++            TXBuffer[1] = count >> 8;
++            TXBuffer[2] = sequence & 0xff;
++            TXBuffer[3] = sequence >> 8;
++        }
++#endif
+         Platform::MP_SendCmd(TXBuffer, 12+len, USTimestamp, NDS.UserData);
+         break;
+ 

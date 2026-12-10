@@ -6,6 +6,7 @@
 #include "EmulatorArgsBuilder.h"
 #include "FreeBIOS.h"
 #include "Platform.h"
+#include "DSRadioBridge.h"
 #include "PlatformAndroid.h"
 #include "SDCardArgsBuilder.h"
 #include "SPU.h"
@@ -150,7 +151,11 @@ void customizeFirmware(const EmulatorConfiguration& configuration, Firmware& fir
     memcpy(&mac, header.MacAddr.data(), sizeof(MacAddress));
 
     MacAddress configuredMac;
-    if (firmwareConfig.randomizeMacAddress)
+    if (DSRadioEnabled && instanceId == 0)
+    {
+        replaceMac = parseMacAddress("00:09:bf:11:22:33", &configuredMac);
+    }
+    else if (firmwareConfig.randomizeMacAddress)
     {
         configuredMac = mac;
         configuredMac[3] = rand() % 256;

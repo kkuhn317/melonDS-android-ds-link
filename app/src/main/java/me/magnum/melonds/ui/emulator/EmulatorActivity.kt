@@ -2,9 +2,11 @@ package me.magnum.melonds.ui.emulator
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -282,9 +284,15 @@ class EmulatorActivity : AppCompatActivity() {
         }
     )
 
+    private var usbDsRadio: UsbDsRadio? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handler = Handler(mainLooper)
+        val appMetadata = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
+        if (appMetadata?.getBoolean("me.magnum.melonds.DS_DIRECT_USB") == true) {
+            usbDsRadio = UsbDsRadio(this).also { it.start() }
+        }
         lifecycleOwnerProvider.setCurrentLifecycleOwner(this)
         binding = ActivityEmulatorBinding.inflate(layoutInflater)
         supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -719,8 +727,20 @@ class EmulatorActivity : AppCompatActivity() {
         }
     }
 
+    private var radioWifiLock: WifiManager.WifiLock? = null
+    private val radioBridgeEnabled by lazy {
+        packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+            .metaData?.getBoolean("me.magnum.melonds.DS_RADIO_ENABLED") == true
+    }
+
     override fun onResume() {
         super.onResume()
+        if (radioBridgeEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && radioWifiLock == null) {
+            val wifi = applicationContext.getSystemService<WifiManager>()
+            radioWifiLock = wifi?.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "melonDS:DSRadio")?.apply {
+                acquire()
+            }
+        }
         choreographerFrameRenderer.startRendering()
         emulatorMotionManager.resume()
 
@@ -1015,6 +1035,8 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        radioWifiLock?.let { if (it.isHeld) it.release() }
+        radioWifiLock = null
         enableScreenTimeOut()
         choreographerFrameRenderer.stopRendering()
         emulatorMotionManager.pause()
@@ -1040,6 +1062,7 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        usbDsRadio?.close()
         super.onDestroy()
         emulatorMotionManager.stop()
         frameRenderCoordinator.stop()

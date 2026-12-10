@@ -1,7 +1,10 @@
 package me.magnum.melonds.ui.romlist
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
@@ -46,11 +49,52 @@ class RomListActivity : AppCompatActivity() {
 
     private val viewModel: RomListViewModel by viewModels()
     private val updatesViewModel: UpdatesViewModel by viewModels()
+    private val usbReports by lazy { getSharedPreferences("dslink-usb", MODE_PRIVATE) }
+    private val usbReportListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "report_pending" && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+            showPendingUsbReport()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        usbReports.registerOnSharedPreferenceChangeListener(usbReportListener)
+        showPendingUsbReport()
+    }
+
+    override fun onPause() {
+        usbReports.unregisterOnSharedPreferenceChangeListener(usbReportListener)
+        super.onPause()
+    }
+
+    private fun showPendingUsbReport() {
+        if (isFinishing || !usbReports.getBoolean("report_pending", false)) return
+        val report = usbReports.getString("last_result", null) ?: return
+        usbReports.edit().remove("report_pending").apply()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("USB Link report")
+            .setMessage(report)
+            .setPositiveButton(android.R.string.ok, null)
+            .setNeutralButton("Copy report") { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("USB Link report", report))
+            }
+            .show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && Build.VERSION.SDK_INT >= 37) {
+            val bridgeEnabled = packageManager.getApplicationInfo(
+                packageName, PackageManager.GET_META_DATA
+            ).metaData?.getBoolean("me.magnum.melonds.DS_RADIO_ENABLED") == true
+            val permission = Manifest.permission.ACCESS_LOCAL_NETWORK
+            if (bridgeEnabled && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(permission), 417)
+            }
+        }
 
         val emulatorLauncherValidatorDelegate = EmulatorLaunchValidatorDelegate(this, object : EmulatorLaunchValidatorDelegate.Callback {
             override fun onRomValidated(rom: Rom) {

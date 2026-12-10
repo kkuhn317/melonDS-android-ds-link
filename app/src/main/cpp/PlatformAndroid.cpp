@@ -28,6 +28,7 @@
 #include <unistd.h>
 #include "pcap/pcap.h"
 #include "Platform.h"
+#include "DSRadioBridge.h"
 #include "MelonDS.h"
 #include "MelonDSAudio.h"
 #include "ROMManager.h"
@@ -510,24 +511,32 @@ namespace Platform
     void MP_End(void* userdata)
     {
         auto emulatorInstance = (MelonDSAndroid::MelonInstance*) userdata;
+        if (DSRadioDirectUsb)
+            GetDSRadioBridge(emulatorInstance->getInstanceId()).MarkEnd();
         MPInterface::Get().End(emulatorInstance->getInstanceId());
     }
 
     int MP_SendPacket(u8* data, int len, u64 timestamp, void* userdata)
     {
         auto emulatorInstance = (MelonDSAndroid::MelonInstance*) userdata;
+        if (auto& bridge = GetDSRadioBridge(emulatorInstance->getInstanceId()); bridge.Active())
+            return bridge.Transmit(1, data, len, timestamp);
         return MPInterface::Get().SendPacket(emulatorInstance->getInstanceId(), data, len, timestamp);
     }
 
     int MP_RecvPacket(u8* data, u64* timestamp, void* userdata)
     {
         auto emulatorInstance = (MelonDSAndroid::MelonInstance*) userdata;
+        if (auto& bridge = GetDSRadioBridge(emulatorInstance->getInstanceId()); bridge.Active())
+            return bridge.Receive(data, timestamp);
         return MPInterface::Get().RecvPacket(emulatorInstance->getInstanceId(), data, timestamp);
     }
 
     int MP_SendCmd(u8* data, int len, u64 timestamp, void* userdata)
     {
         auto emulatorInstance = (MelonDSAndroid::MelonInstance*) userdata;
+        if (auto& bridge = GetDSRadioBridge(emulatorInstance->getInstanceId()); bridge.Active())
+            return bridge.Transmit(6, data, len, timestamp);
         return MPInterface::Get().SendCmd(emulatorInstance->getInstanceId(), data, len, timestamp);
     }
 
@@ -540,6 +549,8 @@ namespace Platform
     int MP_SendAck(u8* data, int len, u64 timestamp, void* userdata)
     {
         auto emulatorInstance = (MelonDSAndroid::MelonInstance*) userdata;
+        if (auto& bridge = GetDSRadioBridge(emulatorInstance->getInstanceId()); bridge.Active())
+            return bridge.Transmit(3, data, len, timestamp);
         return MPInterface::Get().SendAck(emulatorInstance->getInstanceId(), data, len, timestamp);
     }
 
@@ -552,6 +563,8 @@ namespace Platform
     u16 MP_RecvReplies(u8* data, u64 timestamp, u16 aidmask, void* userdata)
     {
         auto emulatorInstance = (MelonDSAndroid::MelonInstance*) userdata;
+        if (auto& bridge = GetDSRadioBridge(emulatorInstance->getInstanceId()); bridge.Active())
+            return bridge.ReceiveReply(data, aidmask);
         return MPInterface::Get().RecvReplies(emulatorInstance->getInstanceId(), data, timestamp, aidmask);
     }
 

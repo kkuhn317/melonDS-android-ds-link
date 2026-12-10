@@ -11,6 +11,8 @@ plugins {
     alias(libs.plugins.room)
 }
 
+val directUsbPackage = providers.gradleProperty("dsDirectUsbPackage").orNull
+
 android {
     signingConfigs {
         create("release") {
@@ -30,17 +32,27 @@ android {
     ndkVersion = AppConfig.ndkVersion
     defaultConfig {
         applicationId = "me.magnum.melonds"
+        manifestPlaceholders["dsRadioEnabled"] =
+            (directUsbPackage == null && providers.gradleProperty("dsRadioHost").isPresent).toString()
+        manifestPlaceholders["dsDirectUsb"] = (directUsbPackage != null).toString()
+        manifestPlaceholders["dsAppLabel"] = if (directUsbPackage != null) "melonDS USB Dev" else "@string/app_name"
         minSdk = AppConfig.minSdkVersion
         targetSdk = AppConfig.targetSdkVersion
-        versionCode = AppConfig.versionCode
+        versionCode = if (directUsbPackage != null) AppConfig.versionCode + 7 else AppConfig.versionCode
         versionName = AppConfig.versionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
-            abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
+            abiFilters.add("arm64-v8a")
+            if (!providers.gradleProperty("dsRadioHost").isPresent) {
+                abiFilters.add("x86_64")
+            }
         }
         externalNativeBuild {
             cmake {
                 cppFlags("-std=c++17 -Wno-write-strings")
+                providers.gradleProperty("dsRadioHost").orNull?.let { host ->
+                    arguments("-DMELONDS_DS_RADIO_HOST=$host")
+                }
             }
         }
     }
@@ -56,7 +68,7 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         getByName("debug") {
-            applicationIdSuffix = ".dev"
+            applicationIdSuffix = if (directUsbPackage != null) ".usbdev" else ".dev"
         }
     }
 
@@ -93,6 +105,10 @@ android {
         }
     }
     sourceSets {
+        directUsbPackage?.let { radio ->
+            getByName("main").assets.srcDir("$radio/assets")
+            getByName("main").jniLibs.srcDir("$radio/jniLibs")
+        }
         // Adds exported schema location as test app assets.
         getByName("androidTest").assets.directories += "$projectDir/schemas"
     }

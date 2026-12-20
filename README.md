@@ -7,6 +7,11 @@ This development branch includes an experimental Android USB radio transport
 for local play with Nintendo DS hardware. See the
 [melonDS USB Dev build instructions](tools/ds-link/README.md).
 
+For PC and Linux testing, see the
+[desktop melonDS DS Link fork](https://github.com/kkuhn317/melonDS-ds-link).
+The [shared compatibility and development notes](https://github.com/kkuhn317/melonDS-ds-link/blob/ds-link/tools/ds-link/SYNC.md)
+track upstream core revisions, multiplayer capabilities and timing for both versions.
+
 [<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80">](https://play.google.com/store/apps/details?id=me.magnum.melonds&pcampaignid=pcampaignidMKT-Other-global-all-co-prtnr-py-PartBadge-Mar2515-1)[<img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80">](https://github.com/rafaelvcaetano/melonDS-android/releases/latest)
 
 |Rom List|Dark Theme|Pocket Physics|Layout Editor|
